@@ -96,6 +96,8 @@ The numbers below are aggregates. No page text appears here. The Wikisource refe
 | Aaron Hyman, *Toldoth Tannaim veAmoraim* III (1910) | 1 | 2,139 | 0.125 | 0.812 | 0.803 | 0.811 | 0.516 |
 | Korfu siddur (1885) | 1 | 185 | 0.195 | 0.519 | 0.497 | 0.470 | 0.427 |
 
+*Pages from these books are in HeOCR's training data, and the books also appear in Rivok Labs' public Hebrew OCR benchmark; don't read these rows as held-out results.*
+
 Pages, Indexes and content are lumpy:
 - The Hyman volume holds 35% of the reference characters.
 - Several Indexes are a single short page.
