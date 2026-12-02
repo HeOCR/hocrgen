@@ -96,7 +96,7 @@ The numbers below are aggregates. No page text appears here. The Wikisource refe
 | Aaron Hyman, *Toldoth Tannaim veAmoraim* III (1910) | 1 | 2,139 | 0.125 | 0.812 | 0.803 | 0.811 | 0.516 |
 | Korfu siddur (1885) | 1 | 185 | 0.195 | 0.519 | 0.497 | 0.470 | 0.427 |
 
-*Note: two books in this table, *Masa ba-Arav* and *The Selihot for the Entire Year*, are also among the four books of Rivok Labs' public Hebrew OCR benchmark. Lines from them are in training data used for later HeOCR models (line-pair and real-line sets built from Hebrew Wikisource and Commons scans), not for the recognizers scored in this document, which were trained on synthetic text only. So these two rows are development evidence only, not held-out results for any model trained on that data; the other rows are not affected by this note.*
+*Note: two books in this table, Masa ba-Arav and The Selihot for the Entire Year, are also among the four books of Rivok Labs' public Hebrew OCR benchmark. Lines from them are in training data used for later HeOCR models (line-pair and real-line sets built from Hebrew Wikisource and Commons scans), not for the recognizers scored in this document, which were trained on synthetic text only. So these two rows are development evidence only, not held-out results for any model trained on that data; the other rows are not affected by this note.*
 
 Pages, Indexes and content are lumpy:
 - The Hyman volume holds 35% of the reference characters.
