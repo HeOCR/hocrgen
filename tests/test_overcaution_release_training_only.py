@@ -110,7 +110,7 @@ def test_contract_refuses_a_promoted_or_floored_training_only_entry() -> None:
 # --- Reshumot: ילקוט הפרסומים and bills -----------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("folder_type", "series"), [("2", "yalkut_hapirsumim"), ("6", "hatzaot_hok_memshala"), ("8", "hatzaot_hok_knesset")])
+@pytest.mark.parametrize(("folder_type", "series"), [("2", "yalkut_hapirsumim"), ("6", "hatzaot_hok_memshala"), ("8", "hatzaot_hok_knesset_vememshala")])
 def test_reshumot_training_only_source_admits_yalkut_and_bills_only(folder_type: str, series: str) -> None:
     bundle = load_and_validate_bundle()
     public, training = _source(bundle, "reshumot_born_digital"), _source(bundle, "reshumot_training_only")

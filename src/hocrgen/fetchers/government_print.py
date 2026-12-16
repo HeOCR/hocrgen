@@ -50,7 +50,9 @@ RASTER_MEDIA_TYPES = {"image/png", "image/jpeg"}
 # material. ילקוט הפרסומים (2) and bills (6, 8) are not: they are admitted for training only (2026-12-16), by a
 # training-only source, and never published. The other series stay out.
 RESHUMOT_SECTION_6_SERIES = {"1": "sefer_hachukim", "3": "kovetz_hatakanot"}
-RESHUMOT_TRAINING_ONLY_SERIES = {"2": "yalkut_hapirsumim", "6": "hatzaot_hok_memshala", "8": "hatzaot_hok_knesset"}
+# FolderType 6 is הצעות חוק - הממשלה; 8 is הצעות חוק כנסת וממשלה, the combined series that ends about 2002 (BookletYear 70),
+# so it has no booklet in the born-digital era today (gazette API, 2026-12-16).
+RESHUMOT_TRAINING_ONLY_SERIES = {"2": "yalkut_hapirsumim", "6": "hatzaot_hok_memshala", "8": "hatzaot_hok_knesset_vememshala"}
 # The era floor: no booklet before 2005 is born digital (the 2005 boundary is ספר החוקים 1976 and קובץ התקנות 6395,
 # modern-s6-scout §2.2). It is a floor only: each booklet's PDF decides whether it is born digital (``pdf.born_digital``).
 RESHUMOT_BORN_DIGITAL_FROM = date(2005, 1, 1)

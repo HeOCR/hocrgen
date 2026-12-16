@@ -20,7 +20,7 @@ Four sources are admitted to TRAIN as **training only**. Their pages, crops and 
 
 | Source id | Fetcher | What | Basis |
 |---|---|---|---|
-| `reshumot_training_only` | `reshumot` | ילקוט הפרסומים (gazette FolderType 2) and bills: הצעות חוק - הממשלה (6) and הצעות חוק - הכנסת (8), born-digital era (2005 on) | Shay 2026-12-16; Shay 2026-11-11, bills: training on all periods |
+| `reshumot_training_only` | `reshumot` | ילקוט הפרסומים (gazette FolderType 2) and bills: הצעות חוק - הממשלה (6) and הצעות חוק כנסת וממשלה (8), born-digital era (2005 on). Series 8 ends about 2002 (BookletYear 70), so it has no born-digital booklet today. | Shay 2026-12-16; Shay 2026-11-11, bills: training on all periods |
 | `knesset_committee_protocols_1976on` | `knesset_committee` | committee protocol scans of sessions from 1976-01-01 on | 2026-11-11 decision, item 1 |
 | `supreme_court_rulings` | `court_rulings` | Supreme Court judgments, behind the screen below | Shay 2026-12-16; section 6 |
 | `yidtaknl_huc_klau` | `yidtaknl` | HUC Klau Library RBR O 128 (1711) and RBR D 129 (1765), 41 pages | Shay 2026-12-16; 2026-11-10 rule on faithful scans |

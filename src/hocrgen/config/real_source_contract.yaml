@@ -189,7 +189,7 @@ sources:
       evaluation_scope: images_only
       rendered_not_scan: true
       notice: >-
-        Reshumot ילקוט הפרסומים (FolderType 2) and bills (הצעות חוק, FolderType 6 and 8), 2005 on: training only, never
+        Reshumot ילקוט הפרסומים (FolderType 2) and bills (הצעות חוק, FolderType 6 and 8; 8 ends about 2002), 2005 on: training only, never
         published (Shay 2026-12-16 over-caution release; Shay 2026-11-11, bills: training on all periods).
   - source_id: knesset_committee_protocols_1976on
     promotion: not_promoted
