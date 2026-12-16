@@ -10,7 +10,9 @@ api_access_note: Undocumented JSON search API behind the gov.il gazette collecto
   series and date are the stable keys.
 rights_basis: 'Copyright Act 2007 section 6: no copyright in laws and regulations.
   Admitted series: ספר החוקים (FolderType 1) and קובץ התקנות (FolderType 3). ילקוט
-  הפרסומים, bills and other series are not section-6 material and are never admitted.'
+  הפרסומים, bills and other series are not section-6 material and are never admitted
+  by the public source. Since 2026-12-16 ילקוט הפרסומים (2) and bills (6, 8) are admitted
+  for training only by reshumot_training_only, never published (planning/decisions/2026-12-16-over-caution-release-training-only-sources.md).'
 born_digital_from: '2006-01-01'
 born_digital_note: Samples from 2006 (booklet 2061) on are Adobe InDesign PDFs; samples
   up to 2005 are bitonal scans with an OCR layer (verification note, Source 3). The

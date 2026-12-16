@@ -9,6 +9,7 @@ from hocrgen.core.errors import StageExecutionError
 from hocrgen.fetchers.base import StageOptions
 from hocrgen.fetchers.nli_scan_evidence import nli_scan_evidence
 from hocrgen.fetchers.snapshot_records import load_jsonl, load_snapshot, snapshot_root_setting
+from hocrgen.privacy.training_only import source_is_training_only, training_only_metadata
 from hocrgen.manifests.models import AcquiredAsset, AcquiredItemRecord, AssetReference, CandidateRecord, EnrichedCandidateRecord
 from hocrgen.utils.hashing import sha256_file
 from hocrgen.utils.io import copy_file
@@ -26,6 +27,15 @@ YIDTAKNL_REQUIRED_EXCLUDED_EVALUATIONS = frozenset({"word_level", "language_leve
 # Scan rights are checked separately from the dataset licence: the CC BY 4.0 grant covers the creators'
 # transcriptions, not a third party's photographs. Only NLI scans that pass the F8c licence-slug gate over a
 # pinned manifest capture, and whose canvas that capture lists, are admitted.
+#
+# 2026-12-16 over-caution release (planning/decisions/2026-12-16-over-caution-release-training-only-sources.md): the
+# two HUC Klau Library prints (RBR O 128, 1711; RBR D 129, 1765; 41 pages) are admitted by a training-only source. The
+# 2026-11-10 legal strategy holds that a faithful scan of a public-domain book carries no new right, so the HUC
+# photography notice does not bar them. Only that source admits them, and only with the recorded basis below; the
+# public source still requires an open NLI scan licence and never takes them.
+HUC_KLAU_INSTITUTION = "Hebrew Union College, Klau Library"
+HUC_KLAU_RECORD_IDS = frozenset({"RBR O 128", "RBR D 129"})
+FAITHFUL_PD_SCAN_BASIS = "faithful_reproduction_of_public_domain_work"
 
 
 def yidtaknl_snapshot_root(source: SourceConfig, bundle: ConfigBundle) -> Path:
@@ -95,6 +105,19 @@ def yidtaknl_entry_source_url(entry: dict[str, Any]) -> str | None:
     return None
 
 
+def huc_klau_scan_problem(scan: dict[str, Any]) -> str | None:
+    """Why a scan cannot enter the training-only HUC Klau source, or None.
+
+    Only the two named HUC Klau prints, recorded as faithful scans of public-domain works (2026-11-10 rule), qualify.
+    """
+
+    if scan.get("holding_institution") != HUC_KLAU_INSTITUTION or scan.get("record_id") not in HUC_KLAU_RECORD_IDS:
+        return "not_a_huc_klau_training_only_scan"
+    if scan.get("training_rights_basis") != FAITHFUL_PD_SCAN_BASIS:
+        return "faithful_pd_scan_basis_unrecorded"
+    return None
+
+
 def yidtaknl_entry_exclusion_reason(entry: dict[str, Any], source: SourceConfig, root: Path) -> str | None:
     """Return why a YidTakNL entry cannot become a candidate for this source, or None when eligible."""
 
@@ -104,11 +127,16 @@ def yidtaknl_entry_exclusion_reason(entry: dict[str, Any], source: SourceConfig,
     if rights.get("verification_status") != "primary_page_checked":
         return "rights_not_primary_page_checked"
     scan = entry.get("scan") or {}
-    if scan.get("scan_redistribution_allowed") is not True:
-        return "scan_rights_not_open"
-    scan_problem = nli_scan_evidence(root, scan).problem
-    if scan_problem is not None:
-        return scan_problem
+    if source_is_training_only(source):
+        problem = huc_klau_scan_problem(scan)
+        if problem is not None:
+            return problem
+    else:
+        if scan.get("scan_redistribution_allowed") is not True:
+            return "scan_rights_not_open"
+        scan_problem = nli_scan_evidence(root, scan).problem
+        if scan_problem is not None:
+            return scan_problem
     if entry.get("languages") != YIDTAKNL_LANGUAGES:
         return "out_of_scope_language"
     if not yidtaknl_usage_scope_is_valid(entry.get("usage_scope")):
@@ -213,8 +241,12 @@ class YidTakNLImporter:
                         "scan_license_url": scan.get("license_url"),
                         "scan_iiif_canvas": scan.get("iiif_canvas"),
                         "scan_verified_at": scan.get("verified_at"),
-                        "scan_rights": nli_scan_evidence(root, scan).metadata(),
+                        "scan_rights": (
+                            {"basis": scan.get("training_rights_basis")} if source_is_training_only(source)
+                            else nli_scan_evidence(root, scan).metadata()
+                        ),
                         "expected_asset_sha256": asset.get("sha256"),
+                        **(training_only_metadata() if source_is_training_only(source) else {}),
                     },
                 )
             )

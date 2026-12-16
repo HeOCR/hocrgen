@@ -1,0 +1,14 @@
+version: 1
+dataset: Supreme Court of Israel judgments (training only)
+operator: Israel Courts Administration (הנהלת בתי המשפט)
+rights_basis: 'Copyright Act 2007 section 6: no copyright in judicial decisions. Training only, never published
+  (2026-12-16 over-caution release). Every ruling passes hocrgen.privacy.court_rulings (court_rulings_screen.v2)
+  before any page becomes a candidate.'
+scope_decision: planning/decisions/2026-11-11-court-rulings-scope.md
+release_decision: planning/decisions/2026-12-16-over-caution-release-training-only-sources.md
+captured_at: '2026-12-16'
+entries_path: entries.jsonl
+scope: fixture
+notes: 'Empty packaged fixture: no ruling is vendored in this repository. Tests build their own snapshots with
+  invented text. An operator capture writes its own snapshot of the same shape (one entry per page: ruling metadata,
+  page text by reference and sha256, page render) outside the repository.'

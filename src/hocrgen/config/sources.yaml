@@ -235,6 +235,101 @@ sources:
     settings:
       extra:
         government_print_snapshot_root: package://data/knesset_committees/snapshot
+  # 2026-12-16 over-caution release (planning/decisions/2026-12-16-over-caution-release-training-only-sources.md):
+  # training-only sources. Never default-public and in no publishing profile; every candidate carries
+  # release_scope: training_only, and the release export refuses it (hocrgen.privacy.training_only).
+  - id: reshumot_training_only
+    name: Reshumot ילקוט הפרסומים (FolderType 2) and bills (6, 8), born-digital, training only, never published
+    fetcher: reshumot
+    status: allowed
+    default_public_release: false
+    allowed_content_types:
+      - printed_modern
+    rights_strategy:
+      type: exact_match
+      values:
+        - PD-IL
+    normalized_license: PD-IL
+    rights_classification: restricted_review_only
+    requires_manual_review: false
+    source_operations:
+      operational_status: active
+      health_expectations:
+        min_candidates: 0
+        min_assets: 0
+    settings:
+      extra:
+        release_scope: training_only
+        government_print_snapshot_root: package://data/reshumot/snapshot
+  - id: knesset_committee_protocols_1976on
+    name: Knesset committee protocol scans, sessions from 1976-01-01 on, training only, never published
+    fetcher: knesset_committee
+    status: allowed
+    default_public_release: false
+    allowed_content_types:
+      - typewritten_historical
+    rights_strategy:
+      type: exact_match
+      values:
+        - PD-IL
+    normalized_license: PD-IL
+    rights_classification: restricted_review_only
+    requires_manual_review: false
+    source_operations:
+      operational_status: active
+      health_expectations:
+        min_candidates: 0
+        min_assets: 0
+    settings:
+      extra:
+        release_scope: training_only
+        government_print_snapshot_root: package://data/knesset_committees/snapshot
+  - id: supreme_court_rulings
+    name: Supreme Court judgments (עע"מ, ע"א, בג"ץ), screened, training only, never published
+    fetcher: court_rulings
+    status: allowed
+    default_public_release: false
+    allowed_content_types:
+      - printed_modern
+    rights_strategy:
+      type: exact_match
+      values:
+        - PD-IL
+    normalized_license: PD-IL
+    rights_classification: restricted_review_only
+    requires_manual_review: false
+    source_operations:
+      operational_status: active
+      health_expectations:
+        min_candidates: 0
+        min_assets: 0
+    settings:
+      extra:
+        release_scope: training_only
+        court_rulings_snapshot_root: package://data/court_rulings/snapshot
+  - id: yidtaknl_huc_klau
+    name: YidTakNL HUC Klau Library prints (RBR O 128, RBR D 129), faithful scans of PD works, training only
+    fetcher: yidtaknl
+    status: allowed
+    default_public_release: false
+    allowed_content_types:
+      - printed_historical
+    rights_strategy:
+      type: exact_match
+      values:
+        - CC-BY-4.0
+    normalized_license: CC-BY-4.0
+    rights_classification: restricted_review_only
+    requires_manual_review: false
+    source_operations:
+      operational_status: active
+      health_expectations:
+        min_candidates: 0
+        min_assets: 0
+    settings:
+      extra:
+        release_scope: training_only
+        yidtaknl_snapshot_root: package://data/yidtaknl/snapshot
   - id: project_synthetic
     name: hocrsyngen manifest-backed synthetic source
     fetcher: hocrsyngen_manifest
