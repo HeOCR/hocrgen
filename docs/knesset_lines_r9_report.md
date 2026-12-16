@@ -167,5 +167,6 @@ The gate's known limits are the ones the 2026-11-13 decision lists: a bare surna
 3. **Dose.** 60k + 60k is a ceiling. R9 picks how much to use.
 4. **Digit and Latin lines** are dropped, using the same tier-A rule as Reshumot. The renderer shapes bidi correctly from logical text, so they could be kept once someone checks that `make_lstmf`'s visual reordering agrees with libraqm on mixed lines. That's a candidate follow-up.
 5. **No language data** may be built from committee text (safeguard 1). Committee lines already keep one copy per exact label (safeguard 3), and every line is a single-line crop (safeguard 2).
+   - **2026-12-16 note:** safeguard 1 is lifted by `planning/decisions/2026-12-16-training-only-language-data.md` (Shay 2026-12-16 over-caution release). Committee text may now be used as language data in training. It is still never published, and safeguards 2-4 stay.
 
 — data-collection[claude/claude-code#shay-macbook-m4]@heocr/opensource

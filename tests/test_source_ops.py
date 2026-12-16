@@ -154,7 +154,7 @@ def test_active_source_health_is_emitted_in_discover_and_build_release(tmp_path:
     # F8g: the five promoted F8 sources join the four B-phase sources in profile_open_v1.
     assert discover_summary["source_health"]["selected_source_count"] == 9
     assert discover_summary["source_depth_feasibility_report"] == "discover/source_depth_feasibility.json"
-    assert source_health["summary"]["active_source_count"] == 11
+    assert source_health["summary"]["active_source_count"] == 15  # + the four 2026-12-16 training-only sources
     assert source_depth["artifact_scope"] == "operator_only"
     assert source_stats["source_health"]["skipped_source_count"] == 0
 

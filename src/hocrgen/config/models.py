@@ -344,10 +344,17 @@ class RealSourceContractEntry(ConfigBaseModel):
     counts_toward_modality_floors: bool = True
     leakage_group: str = Field(min_length=1)
     release_terms: RealSourceReleaseTerms
+    # 2026-12-16 over-caution release: a training-only source feeds training lists and Apache-2.0 weights only. Its
+    # items never enter a published dataset, glyph bank or benchmark: it is never promoted, carries no floor and
+    # counts toward nothing (``validate_real_source_contract`` binds it to ``settings.extra.release_scope``).
+    training_only: bool = False
     notes: str = ""
 
     @model_validator(mode="after")
     def validate_floor_and_cap(self) -> "RealSourceContractEntry":
+        if self.training_only and (self.promotion != RealSourcePromotion.not_promoted or self.floor
+                                   or self.counts_toward_modality_floors):
+            raise ValueError(f"{self.source_id}: a training-only source is not_promoted, has no floor and counts toward no floor")
         if self.floor > self.cap:
             raise ValueError(f"{self.source_id}: floor {self.floor} exceeds cap {self.cap}")
         if self.promotion == RealSourcePromotion.not_promoted and self.floor:

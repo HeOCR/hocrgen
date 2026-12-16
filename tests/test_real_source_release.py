@@ -77,9 +77,16 @@ def test_packaged_contract_admits_every_promoted_source_with_floors_caps_and_mod
         "pinkas_open": 0,
         "biblia_open": 0,
     }
-    assert {entry.source_id for entry in contract.sources if entry.promotion.value == "not_promoted"} == {
+    assert {entry.source_id for entry in contract.sources if entry.promotion.value == "not_promoted" and not entry.training_only} == {
         "hash_nli_any_use",
         "hash_public_domain",
+    }
+    # 2026-12-16 over-caution release: training-only sources, never promoted, no floor, counted toward nothing.
+    assert {entry.source_id for entry in contract.sources if entry.training_only} == {
+        "reshumot_training_only",
+        "knesset_committee_protocols_1976on",
+        "supreme_court_rulings",
+        "yidtaknl_huc_klau",
     }
     assert contract.entry("reshumot_born_digital").counts_toward_modality_floors is False
     assert contract.entry("reshumot_born_digital").release_terms.rendered_not_scan is True

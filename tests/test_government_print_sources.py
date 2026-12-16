@@ -217,9 +217,10 @@ def test_reshumot_series_era_and_provenance_gates() -> None:
         mutate(entry)
         return reshumot_entry_exclusion_reasons(entry, source, RESHUMOT_ROOT)
 
-    # ילקוט הפרסומים (2) and bills (6, 8) are not section-6 material.
-    for folder_type in ("2", "6", "8", "4"):
-        assert reasons(lambda e, ft=folder_type: e["booklet"].update(folder_type=ft)) == ["series_not_section_6"]
+    # ילקוט הפרסומים (2) and bills (6, 8) are not section-6 material: training only (2026-12-16), never this source.
+    for folder_type in ("2", "6", "8"):
+        assert reasons(lambda e, ft=folder_type: e["booklet"].update(folder_type=ft)) == ["series_training_only"]
+    assert reasons(lambda e: e["booklet"].update(folder_type="4")) == ["series_not_section_6"]
     assert reasons(lambda e: e["booklet"].update(series="kovetz_hatakanot")) == ["series_folder_type_mismatch"]
     assert reasons(lambda e: e["booklet"].update(publish_date="2004-12-31")) == ["before_born_digital_era"]
     assert reasons(lambda e: e["booklet"].update(publish_date=None)) == ["publish_date_unknown"]
@@ -274,10 +275,10 @@ def test_knesset_session_date_gate_and_background_material_exclusion() -> None:
     entries = _entries(KNESSET_ROOT)
     for entry_id in (K1952_P2, K1952_P3, K1975_P2):
         assert knesset_entry_exclusion_reasons(entries[entry_id], source) == []
-    # 1975-12-31 is the last admissible day; the next session (1976-01-06) waits for the legal opinion.
+    # 1975-12-31 is the last admissible day; the next session (1976-01-06) is training only (2026-11-11 decision).
     assert entries[K1975_P2]["session"]["start_date"] == "1975-12-31"
     assert entries[K1976]["session"]["start_date"] == "1976-01-06"
-    assert knesset_entry_exclusion_reasons(entries[K1976], source) == ["post_1975_committee_protocol_pending_legal_opinion"]
+    assert knesset_entry_exclusion_reasons(entries[K1976], source) == ["post_1975_committee_protocol_training_only"]
     assert entries[K_BACKGROUND]["document"]["group_type_desc"] == "חומר רקע"
     assert knesset_entry_exclusion_reasons(entries[K_BACKGROUND], source) == ["committee_background_material_not_knesset_work"]
 
@@ -286,8 +287,8 @@ def test_knesset_session_date_gate_and_background_material_exclusion() -> None:
         mutate(entry)
         return knesset_entry_exclusion_reasons(entry, source)
 
-    assert reasons(lambda e: e["session"].update(start_date="1976-01-01")) == ["post_1975_committee_protocol_pending_legal_opinion"]
-    assert reasons(lambda e: e["session"].update(start_date="1990-05-01")) == ["post_1975_committee_protocol_pending_legal_opinion"]
+    assert reasons(lambda e: e["session"].update(start_date="1976-01-01")) == ["post_1975_committee_protocol_training_only"]
+    assert reasons(lambda e: e["session"].update(start_date="1990-05-01")) == ["post_1975_committee_protocol_training_only"]
     assert reasons(lambda e: e["session"].update(start_date=None)) == ["session_date_unknown"]
     assert reasons(lambda e: e["session"].update(start_date="1975-12-30")) == ["session_date_mismatch"]
     assert reasons(lambda e: e["document"].update(group_type_id=87, group_type_desc="חומר רקע")) == ["committee_background_material_not_knesset_work"]
@@ -402,7 +403,7 @@ def test_acquire_copies_assets_and_verifies_checksums(tmp_path: Path) -> None:
 def test_source_health_counts_exclusions_and_reports_broken_pins(tmp_path: Path) -> None:
     for source_id, counts, exclusions in [
         (RESHUMOT_ID, (2, 2), {"extraction_order_not_verified": 1}),
-        (KNESSET_ID, (3, 3), {"committee_background_material_not_knesset_work": 1, "post_1975_committee_protocol_pending_legal_opinion": 1}),
+        (KNESSET_ID, (3, 3), {"committee_background_material_not_knesset_work": 1, "post_1975_committee_protocol_training_only": 1}),
     ]:
         bundle, source = _bundle_and_source(source_id)
         checks, candidate_count, asset_count = _inspect_source(source, bundle)

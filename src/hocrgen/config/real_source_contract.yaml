@@ -172,3 +172,73 @@ sources:
       attribution_required: false
       evaluation_scope: images_only
       notice: HASH handwritten scans marked public domain by LoC or Commons (F7d, not promoted).
+  # 2026-12-16 over-caution release (planning/decisions/2026-12-16-over-caution-release-training-only-sources.md):
+  # training-only sources. Training lists and Apache-2.0 weights only; no crop, image or text in any public release.
+  - source_id: reshumot_training_only
+    promotion: not_promoted
+    planning_notation: F8h
+    modalities: [printed]
+    floor: 0
+    cap: 1
+    counts_toward_modality_floors: false
+    training_only: true
+    leakage_group: one Reshumot booklet is one source group
+    release_terms:
+      licence: PD-IL
+      attribution_required: false
+      evaluation_scope: images_only
+      rendered_not_scan: true
+      notice: >-
+        Reshumot ילקוט הפרסומים (FolderType 2) and bills (הצעות חוק, FolderType 6 and 8), 2005 on: training only, never
+        published (Shay 2026-12-16 over-caution release; Shay 2026-11-11, bills: training on all periods).
+  - source_id: knesset_committee_protocols_1976on
+    promotion: not_promoted
+    planning_notation: F8h
+    modalities: [printed]
+    floor: 0
+    cap: 1
+    counts_toward_modality_floors: false
+    training_only: true
+    leakage_group: one protocol document is one source group
+    release_terms:
+      licence: PD-IL
+      attribution_required: false
+      evaluation_scope: images_only
+      notice: >-
+        Knesset committee protocols of sessions from 1976-01-01 on: training only, never published (decision
+        2026-11-11, item 1). A year moves to the public source on 1 January of year + 51.
+  - source_id: supreme_court_rulings
+    promotion: not_promoted
+    planning_notation: F8h
+    modalities: [printed]
+    floor: 0
+    cap: 1
+    counts_toward_modality_floors: false
+    training_only: true
+    leakage_group: one ruling (one case document) is one source group
+    release_terms:
+      licence: PD-IL
+      attribution_required: false
+      evaluation_scope: images_only
+      rendered_not_scan: true
+      notice: >-
+        Supreme Court judgments (section 6), screened by court_rulings_screen.v1 (publication bans, anonymised or
+        initials-only parties, protected categories, pages naming a minor): training only, never published.
+  - source_id: yidtaknl_huc_klau
+    promotion: not_promoted
+    planning_notation: F8h
+    modalities: [printed]
+    floor: 0
+    cap: 1
+    counts_toward_modality_floors: false
+    training_only: true
+    leakage_group: one YidTakNL work (one printed edition) is one source group
+    release_terms:
+      licence: CC-BY-4.0
+      attribution_required: true
+      evaluation_scope: character_level_only
+      paired_text: page_text
+      notice: >-
+        Text: Ronny Reshef and Mirjam Gutschow, YidTakNL Vaybertaytsh dataset, figshare, 2024,
+        doi:10.6084/m9.figshare.25422844.v1, CC BY 4.0. Scans: HUC Klau Library, RBR O 128 (1711) and RBR D 129 (1765),
+        faithful scans of public-domain works (2026-11-10 legal strategy). Training only, never published.

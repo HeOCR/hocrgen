@@ -14,6 +14,13 @@ Two packaged-static-records adapters over pinned snapshots:
 - ``knesset_committee``: page scans of Knesset committee protocols from sessions on or before
   1975-12-31 (State works, sections 36 and 42). Images only; the upstream OCR is never carried.
 
+Training-only sources (2026-12-16 over-caution release, ``planning/decisions/2026-12-16-over-caution-release-training-only-sources.md``):
+a source whose ``settings.extra.release_scope`` is ``training_only`` admits only the training-only scope of its fetcher,
+and every candidate it makes carries ``release_scope: training_only`` (:mod:`hocrgen.privacy.training_only`), which the
+release export refuses. ``reshumot``: ילקוט הפרסומים (FolderType 2) and bills (6 and 8; Shay 2026-11-11, bills:
+training on all periods). ``knesset_committee``: sessions from 1976-01-01 on (2026-11-11 decision, item 1). A public
+source never admits them, and a training-only source never admits the publishable scope, so no page is in both.
+
 Both start ``review_only``. Text is carried by reference and checksum; it becomes a scored reference only
 through the F2 attestation and adjudication path.
 """
@@ -32,6 +39,7 @@ from hocrgen.core.errors import StageExecutionError
 from hocrgen.fetchers.base import StageOptions
 from hocrgen.manifests.models import AcquiredAsset, AcquiredItemRecord, AssetReference, CandidateRecord, EnrichedCandidateRecord
 from hocrgen.parsers.pdf_geometry import GEOMETRY_NORMALIZATION_VERSION, verify_glyph_page
+from hocrgen.privacy.training_only import source_is_training_only, training_only_metadata
 from hocrgen.utils.hashing import sha256_file
 from hocrgen.utils.io import copy_file
 
@@ -39,13 +47,16 @@ GOVERNMENT_PRINT_SNAPSHOT_SETTING = "government_print_snapshot_root"
 RASTER_MEDIA_TYPES = {"image/png", "image/jpeg"}
 
 # Reshumot. Only laws (ספר החוקים, FolderType 1) and regulations (קובץ התקנות, FolderType 3) are section-6
-# material. ילקוט הפרסומים (2), bills (6, 8) and the other series are not.
+# material. ילקוט הפרסומים (2) and bills (6, 8) are not: they are admitted for training only (2026-12-16), by a
+# training-only source, and never published. The other series stay out.
 RESHUMOT_SECTION_6_SERIES = {"1": "sefer_hachukim", "3": "kovetz_hatakanot"}
+RESHUMOT_TRAINING_ONLY_SERIES = {"2": "yalkut_hapirsumim", "6": "hatzaot_hok_memshala", "8": "hatzaot_hok_knesset"}
 # The era floor: no booklet before 2005 is born digital (the 2005 boundary is ספר החוקים 1976 and קובץ התקנות 6395,
 # modern-s6-scout §2.2). It is a floor only: each booklet's PDF decides whether it is born digital (``pdf.born_digital``).
 RESHUMOT_BORN_DIGITAL_FROM = date(2005, 1, 1)
 
-# Knesset committees. Maintainer decision 5 (2026-11-06): protocols from 1976 on wait for a legal opinion.
+# Knesset committees. Decision 2026-11-11 (superseding F8 decision 5): protocols from 1976 on are training only. The
+# public source admits sessions up to this date; the training-only source admits only later sessions.
 KNESSET_SESSION_DATE_CUTOFF = date(1975, 12, 31)
 KNESSET_PROTOCOL_GROUP_TYPE_ID = 23  # "פרוטוקול ועדה"
 KNESSET_BACKGROUND_MATERIAL_GROUP_TYPE_ID = 87  # "חומר רקע"
@@ -249,9 +260,20 @@ def reshumot_entry_exclusion_reasons(entry: dict[str, Any], source: SourceConfig
     if common:
         return common
     booklet = entry.get("booklet") or {}
-    if str(booklet.get("folder_type")) not in RESHUMOT_SECTION_6_SERIES:
-        return ["series_not_section_6"]
-    if RESHUMOT_SECTION_6_SERIES[str(booklet["folder_type"])] != booklet.get("series"):
+    folder_type = str(booklet.get("folder_type"))
+    if source_is_training_only(source):
+        if folder_type in RESHUMOT_SECTION_6_SERIES:
+            return ["section_6_series_in_training_only_source"]
+        if folder_type not in RESHUMOT_TRAINING_ONLY_SERIES:
+            return ["series_not_admitted"]
+        series_map = RESHUMOT_TRAINING_ONLY_SERIES
+    else:
+        if folder_type in RESHUMOT_TRAINING_ONLY_SERIES:
+            return ["series_training_only"]
+        if folder_type not in RESHUMOT_SECTION_6_SERIES:
+            return ["series_not_section_6"]
+        series_map = RESHUMOT_SECTION_6_SERIES
+    if series_map[folder_type] != booklet.get("series"):
         return ["series_folder_type_mismatch"]
     published = _parse_date(booklet.get("publish_date"))
     if published is None:
@@ -311,8 +333,11 @@ def knesset_entry_exclusion_reasons(entry: dict[str, Any], source: SourceConfig,
     session_date = _parse_date(session.get("start_date"))
     if session_date is None:
         return ["session_date_unknown"]
-    if session_date > KNESSET_SESSION_DATE_CUTOFF:
-        return ["post_1975_committee_protocol_pending_legal_opinion"]
+    if source_is_training_only(source):
+        if session_date <= KNESSET_SESSION_DATE_CUTOFF:
+            return ["pre_1976_committee_protocol_publishable"]
+    elif session_date > KNESSET_SESSION_DATE_CUTOFF:
+        return ["post_1975_committee_protocol_training_only"]
     name_date = _DOCUMENT_NAME_DATE.search(str(document.get("document_name", "")))
     if name_date is None or date(int(name_date.group(3)), int(name_date.group(2)), int(name_date.group(1))) != session_date:
         return ["session_date_mismatch"]
@@ -392,6 +417,7 @@ class _GovernmentPrintImporter:
                 "expected_pixel_sha256": asset.get("pixel_sha256"),
                 "upstream_pdf_sha256": (entry.get("pdf") or {}).get("sha256"),
                 **self.entry_metadata(entry),
+                **(training_only_metadata() if source_is_training_only(source) else {}),
             }
             enriched.append(
                 EnrichedCandidateRecord(
@@ -493,7 +519,9 @@ class ReshumotImporter(_GovernmentPrintImporter):
 
 
 class KnessetCommitteeImporter(_GovernmentPrintImporter):
-    """Typewritten Knesset committee protocol page scans, sessions on or before 1975-12-31. Images only."""
+    """Typewritten Knesset committee protocol page scans. Images only.
+
+    A public source takes sessions on or before 1975-12-31; a training-only source takes only later sessions."""
 
     fetcher_key = "knesset_committee"
     discovery_method = "knesset_committee_snapshot_importer"
@@ -511,6 +539,7 @@ class KnessetCommitteeImporter(_GovernmentPrintImporter):
         return {
             "collection": f"Knesset committee protocols, {entry['committee']['name']}",
             "period": "historical",
+            "session_date": session["start_date"],
             "created": session["start_date"],
             "source_group_id": f"knesset_committee:{document['document_id']}",
             "knesset_document_id": document["document_id"],

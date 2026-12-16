@@ -279,6 +279,30 @@ def validate_real_source_contract(bundle: ConfigBundle) -> None:
                     "source_licence": source.normalized_license,
                 }
             )
+    # 2026-12-16: training-only sources. The contract flag, the source's release_scope setting and the release guard's
+    # TRAINING_ONLY_SOURCE_IDS must agree, and no publishing profile may include such a source.
+    from hocrgen.privacy.training_only import TRAINING_ONLY_SOURCE_IDS, source_is_training_only
+
+    for source in bundle.source_registry.sources:
+        try:
+            scoped = source_is_training_only(source)
+        except ValueError:
+            problems.append({"source_id": source.id, "problem": "unknown_release_scope"})
+            continue
+        entry = contract.entry(source.id)
+        flagged = bool(entry and entry.training_only)
+        if scoped != flagged:
+            problems.append({"source_id": source.id, "problem": "training_only_scope_mismatch"})
+        if scoped != (source.id in TRAINING_ONLY_SOURCE_IDS):
+            problems.append({"source_id": source.id, "problem": "training_only_guard_list_mismatch"})
+        if scoped and source.default_public_release:
+            problems.append({"source_id": source.id, "problem": "training_only_source_is_default_public"})
+        for profile in bundle.profiles.values():
+            if scoped and source.id in profile.include_sources and profile.publish_targets:
+                problems.append({"source_id": source.id, "problem": "training_only_source_in_publishing_profile",
+                                 "profile_id": profile.id})
+    for source_id in sorted(TRAINING_ONLY_SOURCE_IDS - set(sources)):
+        problems.append({"source_id": source_id, "problem": "training_only_guard_names_unknown_source"})
     profiled = {source_id for profile in bundle.profiles.values() for source_id in profile.include_sources}
     for source_id in sorted(profiled):
         source = sources.get(source_id)
