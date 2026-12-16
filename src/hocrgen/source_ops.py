@@ -17,6 +17,14 @@ from hocrgen.fetchers.government_print import (
     load_government_print_snapshot,
     reshumot_entry_exclusion_reasons,
 )
+from hocrgen.fetchers.court_rulings import (
+    court_entry_asset,
+    court_entry_exclusion_reasons,
+    court_rulings_snapshot_root,
+    court_screen_summary,
+    screen_snapshot,
+)
+from hocrgen.fetchers.snapshot_records import load_snapshot
 from hocrgen.fetchers.hash import hash_entry_asset, hash_entry_exclusion_reason, hash_snapshot_root, load_hash_snapshot
 from hocrgen.fetchers.hocrsyngen_manifest import validate_hocrsyngen_batch
 from hocrgen.fetchers.modern_handwriting import validate_modern_intake_manifest
@@ -630,6 +638,8 @@ def _inspect_source(source: SourceConfig, bundle: ConfigBundle) -> tuple[list[di
         return _inspect_wikisource_source(source, bundle)
     if source.fetcher in {"reshumot", "knesset_committee"}:
         return _inspect_government_print_source(source, bundle)
+    if source.fetcher == "court_rulings":
+        return _inspect_court_rulings_source(source, bundle)
     if source.fetcher == "pinkas_dataset":
         return _inspect_pinkas_dataset_source(source, bundle)
     if source.fetcher == "hocrsyngen_manifest":
@@ -1173,6 +1183,52 @@ def _inspect_government_print_source(source: SourceConfig, bundle: ConfigBundle)
             asset_count += 1
         checks.append(check)
     checks.append({"name": f"{prefix}_entry_exclusions", "actual": dict(sorted(exclusions.items())), "status": "ok"})
+    return checks, candidate_count, asset_count
+
+
+def _inspect_court_rulings_source(source: SourceConfig, bundle: ConfigBundle) -> tuple[list[dict[str, Any]], int, int]:
+    """F8h: Supreme Court snapshot health. Counts pages that pass the entry checks and the court screen, checks asset
+    pins, and reports the screen's ruling-level drop counts."""
+
+    try:
+        root = court_rulings_snapshot_root(source, bundle)
+    except StageExecutionError as exc:
+        return [{"name": "court_rulings_snapshot_root", "status": "error", "message": str(exc)}], 0, 0
+    snapshot_path = root / "snapshot.yaml"
+    checks = [_path_check("court_rulings_snapshot", snapshot_path, bundle)]
+    if not snapshot_path.exists():
+        return checks, 0, 0
+    try:
+        _, entries = load_snapshot(root)
+    except (OSError, ValueError) as exc:
+        checks.append({"name": "court_rulings_entries", "path": _format_health_path(root, bundle), "status": "error", "message": str(exc)})
+        return checks, 0, 0
+    screened = screen_snapshot(entries, root)
+    candidate_count = 0
+    asset_count = 0
+    exclusions: dict[str, int] = {}
+    for entry in entries:
+        reasons = court_entry_exclusion_reasons(entry, source, root)
+        if not reasons:
+            result = screened.get(str((entry.get("ruling") or {}).get("ruling_id") or ""))
+            page = (entry.get("page") or {}).get("pdf_page_index")
+            if result is None or result.dropped or page not in result.kept_pages:
+                reasons = [f"court_screen:{result.drop_reason if result and result.dropped else 'page_dropped'}"]
+        if reasons:
+            exclusions[reasons[0]] = exclusions.get(reasons[0], 0) + 1
+            continue
+        candidate_count += 1
+        asset = court_entry_asset(entry) or {}
+        asset_path = (root / str(asset.get("local_path", ""))).resolve()
+        check = _path_check("court_rulings_entry_asset", asset_path, bundle)
+        if asset_path.is_file() and sha256_file(asset_path) != asset.get("sha256"):
+            check["status"] = "error"
+            check["message"] = f"checksum mismatch for {entry.get('entry_id')}"
+        if check["status"] == "ok":
+            asset_count += 1
+        checks.append(check)
+    checks.append({"name": "court_rulings_entry_exclusions", "actual": dict(sorted(exclusions.items())), "status": "ok"})
+    checks.append({"name": "court_rulings_screen", "actual": court_screen_summary(screened), "status": "ok"})
     return checks, candidate_count, asset_count
 
 

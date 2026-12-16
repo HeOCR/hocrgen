@@ -334,9 +334,102 @@ def test_court_importer_screens_rulings_before_discovery_and_marks_training_only
         refuse_training_only_release(enriched)
     _, entries = (None, [json.loads(line) for line in (root / "entries.jsonl").read_text(encoding="utf-8").splitlines()])
     summary = court_screen_summary(screen_snapshot(entries, root))
-    assert summary == {"screen": "court_rulings_screen.v1", "pages_dropped_names_a_minor": 1,
+    assert summary == {"screen": "court_rulings_screen.v2", "pages_dropped_names_a_minor": 1,
                        "rulings": {"case_type_out_of_scope": 1, "kept": 1, "no_text_or_metadata": 1, "publication_ban": 1}}
     public = source.model_copy(deep=True)
     public.settings.extra.pop("release_scope")
     assert court_entry_exclusion_reasons(entries[0], public, root) == ["court_rulings_require_training_only_source"]
     assert importer.discover_candidates(public, bundle, StageOptions()) == []
+
+
+# --- review fixes on #215 (court_rulings_screen.v2): each closes a fail-open path ---------------------------------
+
+
+def _rewrite_rows(root: Path, change) -> None:
+    rows = [json.loads(line) for line in (root / "entries.jsonl").read_text(encoding="utf-8").splitlines()]
+    rows = change(rows)
+    (root / "entries.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+
+
+def _court_source(root: Path):
+    bundle = load_and_validate_bundle()
+    source = _source(bundle, "supreme_court_rulings").model_copy(deep=True)
+    source.settings.extra["court_rulings_snapshot_root"] = str(root)
+    return bundle, source
+
+
+def _snapshot_entries(root: Path) -> list[dict]:
+    return [json.loads(line) for line in (root / "entries.jsonl").read_text(encoding="utf-8").splitlines()]
+
+
+def test_court_screen_drops_a_ruling_whose_rows_repeat_a_page_index(tmp_path: Path) -> None:
+    root = tmp_path / "court"
+    _court_snapshot(root, {"dup": (RULING, {1: "אסור בפרסום.", 2: CLEAN})})
+    # The banned page and a clean page share index 1: neither may hide the other.
+    _rewrite_rows(root, lambda rows: [rows[0], {**rows[1], "page": {"pdf_page_index": 1}}])
+    results = screen_snapshot(_snapshot_entries(root), root)
+    assert results["dup"].drop_reason == "duplicate_page_index"
+    bundle, source = _court_source(root)
+    assert CourtRulingsImporter().discover_candidates(source, bundle, StageOptions()) == []
+    _rewrite_rows(root, lambda rows: [rows[0], {**rows[1], "page": {}}])  # a missing index fails closed too
+    assert screen_snapshot(_snapshot_entries(root), root)["dup"].drop_reason == "duplicate_page_index"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"flags": ["חסוי"]}, {"anonymised": True}, {"parties": ["א' ב'", "רשות המסים"]}, {"case_name": "פלוני נ' רשות המסים"}],
+)
+def test_court_screen_drops_a_ruling_whose_rows_disagree_on_metadata(tmp_path: Path, change: dict) -> None:
+    root = tmp_path / "court"
+    _court_snapshot(root, {"mixed": (RULING, {1: CLEAN, 2: CLEAN})})
+    _rewrite_rows(root, lambda rows: [rows[0], {**rows[1], "ruling": {**rows[1]["ruling"], **change}}])
+    assert screen_snapshot(_snapshot_entries(root), root)["mixed"].drop_reason == "inconsistent_ruling_metadata"
+    bundle, source = _court_source(root)
+    assert CourtRulingsImporter().discover_candidates(source, bundle, StageOptions()) == []
+
+
+@pytest.mark.parametrize("name", ["פלונים", "אלמונים", "פלוניות", "אלמוניות", "פלוניים", "פלונית", "אלמוני", "והפלונים"])
+def test_court_screen_matches_every_anonymised_form(name: str) -> None:
+    assert screen_ruling({**RULING, "parties": [name, "משרד הפנים"]}, {1: CLEAN}).drop_reason == "anonymised_party"
+    assert screen_ruling({**RULING, "case_name": f"{name} נ' משרד הפנים", "parties": ["משרד הפנים"]},
+                         {1: CLEAN}).drop_reason == "anonymised_party"
+
+
+@pytest.mark.parametrize("text", ["והקטין העיד.", "ובן 12 נכח.", "ובגיל 9 עבר.", "שהקטינה מסרה.", "וכבת 15.", "לילדיו.", "ובן-12."])
+def test_minor_detection_takes_the_hebrew_prefixes(text: str) -> None:
+    assert page_names_a_minor(text) is True
+
+
+@pytest.mark.parametrize("pages", [{1: ""}, {1: CLEAN, 2: "   \n\t"}, {1: CLEAN, 2: "ְִ"}])
+def test_court_screen_fails_closed_on_an_empty_page(pages: dict) -> None:
+    result = screen_ruling(RULING, pages)
+    assert result.drop_reason == "empty_page_text" and result.kept_pages == []
+
+
+@pytest.mark.parametrize("parties", [None, [], [""]])
+def test_court_screen_parses_parties_from_the_case_name_when_metadata_has_none(parties) -> None:
+    ruling = {key: value for key, value in RULING.items() if key != "parties"}
+    if parties is not None:
+        ruling["parties"] = parties
+    assert screen_ruling({**ruling, "case_name": "א' ב' נ' רשות המסים"}, {1: CLEAN}).drop_reason == "initials_only_party"
+    assert screen_ruling({**ruling, "case_name": "ע\"א 1234/20 א.ב. נגד רשות המסים"}, {1: CLEAN}).drop_reason == "initials_only_party"
+    assert screen_ruling({**ruling, "case_name": "חברת הדוגמה בע\"מ, ג' ד' נ' רשות המסים"}, {1: CLEAN}).drop_reason == "initials_only_party"
+    assert screen_ruling(ruling, {1: CLEAN}).kept_pages == [1]  # the clean case name parses to two named parties
+    assert screen_ruling({**ruling, "case_name": "בקשה לעיון"}, {1: CLEAN}).drop_reason == "parties_unknown"
+    assert screen_ruling({**ruling, "case_name": ""}, {1: CLEAN}).drop_reason == "parties_unknown"
+
+
+def test_source_health_inspects_the_court_rulings_snapshot(tmp_path: Path) -> None:
+    from hocrgen.source_ops import _inspect_source
+
+    root = tmp_path / "court"
+    _court_snapshot(root, {"clean": (RULING, {1: CLEAN, 2: "הקטין העיד."}), "banned": (RULING, {1: "אסור בפרסום."})})
+    bundle, source = _court_source(root)
+    checks, candidates, assets = _inspect_source(source, bundle)
+    assert (candidates, assets) == (1, 1)
+    assert all(check["status"] == "ok" for check in checks), checks
+    by_name = {check["name"]: check for check in checks}
+    assert by_name["court_rulings_entry_exclusions"]["actual"] == {"court_screen:page_dropped": 1, "court_screen:publication_ban": 1}
+    assert by_name["court_rulings_screen"]["actual"]["rulings"] == {"kept": 1, "publication_ban": 1}
+    packaged_checks, packaged, _ = _inspect_source(_source(bundle, "supreme_court_rulings"), bundle)
+    assert packaged == 0 and not any(check["name"] == "known_fetcher" for check in packaged_checks)

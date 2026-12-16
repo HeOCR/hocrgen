@@ -222,7 +222,7 @@ sources:
       evaluation_scope: images_only
       rendered_not_scan: true
       notice: >-
-        Supreme Court judgments (section 6), screened by court_rulings_screen.v1 (publication bans, anonymised or
+        Supreme Court judgments (section 6), screened by court_rulings_screen.v2 (publication bans, anonymised or
         initials-only parties, protected categories, pages naming a minor): training only, never published.
   - source_id: yidtaknl_huc_klau
     promotion: not_promoted

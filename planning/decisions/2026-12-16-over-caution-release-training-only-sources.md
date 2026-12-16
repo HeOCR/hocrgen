@@ -39,11 +39,12 @@ Four sources are admitted to TRAIN as **training only**. Their pages, crops and 
    - The public Reshumot source never admits FolderType 2, 6 or 8 (`series_training_only`), and the training-only one never admits 1 or 3 (`section_6_series_in_training_only_source`).
    - The public committee source never admits a session after 1975-12-31 (`post_1975_committee_protocol_training_only`), and the training-only one never admits an earlier session (`pre_1976_committee_protocol_publishable`).
    - The public YidTakNL source still requires an open NLI scan licence, so it never takes the HUC prints. The HUC source admits only those two records, recorded with `training_rights_basis: faithful_reproduction_of_public_domain_work`.
-5. **Court screen** (`hocrgen.privacy.court_rulings`, `court_rulings_screen.v1`). It runs per ruling before any page becomes a candidate, and it fails closed.
+5. **Court screen** (`hocrgen.privacy.court_rulings`, `court_rulings_screen.v2`). It runs per ruling before any page becomes a candidate, and it fails closed.
    - **The 2026-11-11 scope stays:** judgments only, and only the case types עע"מ, ע"א and בג"ץ.
    - **A whole ruling is dropped** for any of these:
      - publication-ban wording in its metadata or on any page (חסוי, אסור בפרסום, איסור פרסום, נאסר פרסום, בדלתיים סגורות, and "פורסם בהיתר" / "הותר לפרסום" variants);
-     - an anonymised party (פלוני, אלמוני);
+     - an anonymised party (פלוני, אלמוני, and their feminine and plural forms);
+     - a page with empty or whitespace-only text; rows that repeat a page index or disagree on the ruling metadata; no party metadata and no parties parseable from the case name (v2, after review on #215);
      - a party named by initials only;
      - a protected category: family or adoption matters, sexual offences, minors' proceedings, mental health.
    - **A single page is dropped** when it names a minor (קטין and its forms, a child by role, or an age under 18).

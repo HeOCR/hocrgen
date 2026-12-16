@@ -7,13 +7,17 @@ never published, behind this screen).
 The screen runs on a ruling's metadata and on the text of every page before any page becomes a candidate, and it fails
 closed: a ruling with no text or no metadata is dropped.
 
-Ruling level (the whole ruling is dropped; first matching rule wins):
+Ruling level (the whole ruling is dropped; first matching rule wins). Before the rules: a page whose text is empty or
+whitespace drops the ruling (``empty_page_text``), and a ruling whose ``parties`` are missing and cannot be parsed from
+the case name (split on נ' / נגד) is dropped (``parties_unknown``). The importer also drops a ruling whose rows repeat a
+page index (``duplicate_page_index``) or disagree on the ruling metadata (``inconsistent_ruling_metadata``).
 
 1. ``not_a_judgment``: the document is not a judgment (פסק-דין / פסק דין); interim decisions, orders and summaries are
    out.
 2. ``case_type_out_of_scope``: the case type is not one of עע"מ, ע"א, בג"ץ (criminal ע"פ / רע"פ / דנ"פ, family
    בע"מ and every other type are out).
-3. ``anonymised_party``: the case name or a party is פלוני / פלונית / אלמוני / אלמונית, or is marked anonymised.
+3. ``anonymised_party``: the case name or a party is פלוני / פלונית / פלונים / פלוניות (and the same forms of
+   אלמוני), or is marked anonymised.
 4. ``initials_only_party``: a party is named by initials only (e.g. ``א' ב'``, ``א.ב.``, ``א"ב``): the anonymisation
    used in family, minors and sexual-offence cases.
 5. ``publication_ban``: the metadata or the text of any page carries publication-ban wording: חסוי, אסור בפרסום,
@@ -37,19 +41,21 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
 
-SCREEN_ID = "court_rulings_screen.v1"
+SCREEN_ID = "court_rulings_screen.v2"
 JUDGMENT_TYPES = frozenset({"פסק-דין", "פסק דין"})
 ALLOWED_CASE_TYPES = frozenset({'עע"מ', 'ע"א', 'בג"ץ'})
 
 _MARKS = re.compile(r"[֑-ׇ]")
 _SPACE = re.compile(r"\s+")
 
-ANONYMISED_NAMES = re.compile(r"(?<![א-ת])(?:ה?פלוני(?:ת|ים|ות)?|ה?אלמוני(?:ת|ים|ות)?)(?![א-ת])")
 # Initials only: one or two Hebrew letters, each followed by a quote or dot (א' ב', א.ב., א"ב), with nothing else.
 INITIALS_ONLY = re.compile(r"^\s*(?:[א-ת]\s*['.]\s*){1,3}$|^\s*[א-ת]{1,2}\"[א-ת]\.?\s*$")
 
 # A Hebrew word may carry up to two one-letter prefixes (ו, ב, ל, ה, ש, מ, כ), as in "לעבירות", "והותר", "שאסור".
 _PREFIX = r"(?<![א-ת])(?:[ובלהשמכ]{1,2})?"
+
+# פלוני / פלונית / פלונים / פלוניים / פלוניות and the same forms of אלמוני, built from the stems, with the prefixes.
+ANONYMISED_NAMES = re.compile(_PREFIX + r"((?:פלונ|אלמונ)(?:י|ית|ים|יים|יות|ות))(?![א-ת])")
 
 PUBLICATION_BAN = re.compile(
     _PREFIX + r"("
@@ -77,13 +83,14 @@ PROTECTED_CATEGORY = re.compile(
 )
 
 MINOR_TERMS = re.compile(
-    r"(?<![א-ת])("
-    r"(?:ה|ל|ו|ש|מ|כ)?קטינ(?:ה|ים|ות)?|(?:ה|ל|ו|ש|מ|כ)?קטין"
-    r"|(?:ה|ל|ו|ש)?ילד(?:ה|ים|ות|יו|יה|יהם|יהן)?(?:ה)?"
-    r"|(?:ה|ל|ו|ש)?נער(?:ה|ים|ות)?|(?:ה|ל|ו|ש)?פעוט(?:ה|ות)?|(?:ה|ל|ו|ש)?תינוק(?:ת|ות)?"
+    _PREFIX + r"("
+    r"קטינ(?:ה|ים|ות)?|קטין"
+    r"|ילד(?:ה|ים|ות|יו|יה|יהם|יהן)?"
+    r"|נער(?:ה|ים|ות)?|פעוט(?:ה|ות)?|תינוק(?:ת|ות)?"
     r")(?![א-ת])"
 )
-AGE = re.compile(r"(?<![א-ת])(?:כ?בן|כ?בת|בגיל|גיל|כ?ב(?:נ|נו)ת)\s*(\d{1,2})(?!\d)")
+# בן / בת / בנות / גיל followed by an age; the prefixes cover כבן, ובן, בגיל, ובגיל.
+AGE = re.compile(_PREFIX + r"(?:בן|בת|בנות|גיל)[\s-]*(\d{1,2})(?!\d)")
 MINOR_AGE_LIMIT = 18
 
 
@@ -121,11 +128,29 @@ class ScreenResult:
                 "dropped_pages": {str(k): v for k, v in sorted(self.dropped_pages.items())}, "kept_pages": self.kept_pages}
 
 
-def _parties(ruling: Mapping[str, Any]) -> list[str]:
-    parties = ruling.get("parties") or []
+_VERSUS = re.compile(r"\s+(?:נ'|נ\.|נגד)\s+")
+_CASE_NUMBER = re.compile(r"^(?:\S+\s+)?\d+[/-]\d+\s*")
+
+
+def parties_from_case_name(case_name: str) -> list[str] | None:
+    """Split ``case_name`` on נ' / נגד (and commas within a side); None when it has no two non-empty sides."""
+
+    name = _CASE_NUMBER.sub("", normalize(case_name))
+    sides = _VERSUS.split(name)
+    if len(sides) < 2:
+        return None
+    parties = [normalize(part) for side in sides for part in side.split(",")]
+    return parties if all(parties) else None
+
+
+def _parties(ruling: Mapping[str, Any]) -> list[str] | None:
+    """The ruling's parties; when the metadata has none, parsed from the case name; None when neither works."""
+
+    parties = ruling.get("parties")
     if isinstance(parties, str):
         parties = [parties]
-    return [normalize(p) for p in parties]
+    parties = [normalize(p) for p in parties or [] if normalize(p)]
+    return parties or parties_from_case_name(str(ruling.get("case_name") or ""))
 
 
 def screen_ruling(ruling: Mapping[str, Any], pages: Mapping[int, str] | Iterable[tuple[int, str]]) -> ScreenResult:
@@ -141,18 +166,22 @@ def screen_ruling(ruling: Mapping[str, Any], pages: Mapping[int, str] | Iterable
 
     if not pages or not ruling:
         return drop("no_text_or_metadata")
+    texts = {index: normalize(text) for index, text in pages.items()}
+    if any(not text for text in texts.values()):
+        return drop("empty_page_text")  # a page with no text cannot be screened
     if normalize(ruling.get("document_type")) not in JUDGMENT_TYPES:
         return drop("not_a_judgment")
     if normalize(ruling.get("case_type")) not in ALLOWED_CASE_TYPES:
         return drop("case_type_out_of_scope")
     case_name = normalize(ruling.get("case_name"))
     parties = _parties(ruling)
+    if parties is None:
+        return drop("parties_unknown")  # no party metadata and none parseable from the case name
     if ruling.get("anonymised") or any(ANONYMISED_NAMES.search(name) for name in [case_name, *parties]):
         return drop("anonymised_party")
     if any(INITIALS_ONLY.match(name) for name in parties if name):
         return drop("initials_only_party")
     metadata_text = " ".join([case_name, *parties, *(normalize(flag) for flag in ruling.get("flags") or [])])
-    texts = {index: normalize(text) for index, text in pages.items()}
     for haystack in [metadata_text, *texts.values()]:
         found = PUBLICATION_BAN.search(haystack)
         if found:

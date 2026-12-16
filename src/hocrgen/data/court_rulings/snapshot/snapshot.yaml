@@ -2,7 +2,7 @@ version: 1
 dataset: Supreme Court of Israel judgments (training only)
 operator: Israel Courts Administration (הנהלת בתי המשפט)
 rights_basis: 'Copyright Act 2007 section 6: no copyright in judicial decisions. Training only, never published
-  (2026-12-16 over-caution release). Every ruling passes hocrgen.privacy.court_rulings (court_rulings_screen.v1)
+  (2026-12-16 over-caution release). Every ruling passes hocrgen.privacy.court_rulings (court_rulings_screen.v2)
   before any page becomes a candidate.'
 scope_decision: planning/decisions/2026-11-11-court-rulings-scope.md
 release_decision: planning/decisions/2026-12-16-over-caution-release-training-only-sources.md

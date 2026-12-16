@@ -12,6 +12,7 @@ The source must be training only (``settings.extra.release_scope: training_only`
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -69,15 +70,36 @@ def court_entry_exclusion_reasons(entry: dict[str, Any], source: SourceConfig, r
     return []
 
 
+RULING_SCREEN_FIELDS = ("document_type", "case_type", "case_name", "parties", "flags", "anonymised")
+
+
+def _page_index(entry: dict[str, Any]) -> int | None:
+    value = (entry.get("page") or {}).get("pdf_page_index")
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _screened_metadata(entry: dict[str, Any]) -> str:
+    ruling = entry.get("ruling") or {}
+    return json.dumps({key: ruling.get(key) for key in RULING_SCREEN_FIELDS}, ensure_ascii=False, sort_keys=True)
+
+
 def screen_snapshot(entries: list[dict[str, Any]], root: Path) -> dict[str, ScreenResult]:
-    """Screen every ruling of a snapshot; a ruling with any unreadable page is screened with no text (dropped)."""
+    """Screen every ruling of a snapshot. Fails closed: a ruling is dropped whole when any page is unreadable, when two
+    rows share a page index or a page index is missing, or when its rows disagree on the screened ruling metadata."""
 
     by_ruling: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for entry in entries:
         by_ruling[str((entry.get("ruling") or {}).get("ruling_id") or "")].append(entry)
     results: dict[str, ScreenResult] = {}
     for ruling_id, pages in sorted(by_ruling.items()):
-        texts = {int(page.get("page", {}).get("pdf_page_index", -1)): court_page_text(page, root) for page in pages}
+        indices = [_page_index(page) for page in pages]
+        if None in indices or len(set(indices)) != len(indices):
+            results[ruling_id] = ScreenResult(ruling_id=ruling_id or "?", drop_reason="duplicate_page_index")
+            continue
+        if len({_screened_metadata(page) for page in pages}) != 1:
+            results[ruling_id] = ScreenResult(ruling_id=ruling_id or "?", drop_reason="inconsistent_ruling_metadata")
+            continue
+        texts = {index: court_page_text(page, root) for index, page in zip(indices, pages)}
         ruling = dict(pages[0].get("ruling") or {})
         if not ruling_id or any(text is None for text in texts.values()):
             results[ruling_id] = screen_ruling(ruling, {})
@@ -109,7 +131,7 @@ class CourtRulingsImporter:
             if court_entry_exclusion_reasons(entry, source, root):
                 continue
             result = screened[str(entry["ruling"]["ruling_id"])]
-            if result.dropped or int(entry["page"]["pdf_page_index"]) not in result.kept_pages:
+            if result.dropped or _page_index(entry) not in result.kept_pages:
                 continue
             if options.max_items is not None and len(candidates) >= options.max_items:
                 break
